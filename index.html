@@ -225,6 +225,11 @@
       @media (prefers-color-scheme: dark){.btn-pequeno{color:#2b0d18}}
       .btn-pequeno.claro{background:var(--accent-soft);color:var(--accent-strong)}
       .btn-pequeno.reverter{background:var(--red-soft);color:var(--red)}
+      #deficitCard{display:none!important}
+      .formula span:nth-of-type(2),.formula span:nth-of-type(3){display:none}
+      .btn-lapis{background:none;border:0;padding:2px 4px;font-size:1.05rem;line-height:1;cursor:pointer;vertical-align:middle}
+      .btn-lapis:hover{transform:scale(1.15)}
+      #folhaCorpo input[type="text"]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#222}
       @media (max-width:560px){
         .cliente{grid-template-columns:1fr}
         .cliente .acoes{justify-content:stretch}
@@ -314,7 +319,7 @@
       <section class="principal" aria-label="Card principal dos pagamentos antecipados">
         <div class="hero">
           <h1>Pagamentos antecipados</h1>
-          <p class="sub">Encomendas de 21 a 26 de dezembro — quem já pagou, quem ainda falta pagar e o valor a repor por fora.</p>
+          <p class="sub" id="subDatas">Encomendas de 21 a 26 de dezembro — quem já pagou e quem ainda falta pagar.</p>
           <div class="saldo-row">
             <div>
               <div class="saldo-label">Saldo atual na conta</div>
@@ -427,7 +432,7 @@
 
         <section class="painel" aria-label="Backup dos dados">
           <h2>Guardar as alterações</h2>
-          <p><strong>Salvamento automático na nuvem (Supabase):</strong> toda alteração é salva na hora e aparece para quem estiver com login. No iPhone, abra pelo <strong>Safari</strong> e use Compartilhar → Adicionar à Tela de Início para virar um ícone chamado <strong>Antecipados</strong>. Pode sair e voltar depois: ao entrar de novo, as informações continuam salvas.</p>
+          <p><strong>Salvamento automático na nuvem (Supabase):</strong> toda alteração é salva na hora e aparece para quem estiver com login. No iPhone, abra pelo <strong>Safari</strong> e use Compartilhar → Adicionar à Tela de Início para virar um ícone com a logo chamado <strong>Germana Bolos</strong>. Pode sair e voltar depois: ao entrar de novo, as informações continuam salvas.</p>
           <div class="botoes-coluna">
             <button type="button" class="btn" id="sairBtn">Sair da conta</button>
             <button type="button" class="btn secundario" id="baixarBtn">Baixar backup</button>
@@ -450,11 +455,11 @@
         <p>Entre com seu e-mail e senha para ver e alterar as encomendas. As alterações salvam sozinhas na nuvem.</p>
         <div class="campo">
           <label class="rotulo" for="loginEmail">E-mail</label>
-          <input class="entrada" id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com" />
+          <input class="entrada" id="loginEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="seu@email.com" />
         </div>
         <div class="campo">
           <label class="rotulo" for="loginSenha">Senha</label>
-          <input class="entrada" id="loginSenha" type="password" autocomplete="current-password" placeholder="Sua senha" />
+          <input class="entrada" id="loginSenha" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Sua senha" />
         </div>
         <div class="erro" id="loginErro" role="alert"></div>
         <button type="submit" class="btn" id="loginBtn">Entrar</button>
@@ -676,6 +681,21 @@ window.__supabaseLibPromise=Promise.resolve();
         document.getElementById("formulaPago").textContent = moeda(t.pago);
         document.getElementById("formulaDeficit").textContent = moeda(estado.deficit);
         document.getElementById("formulaSaldo").textContent = moeda(t.saldo);
+        /* Subtítulo sincronizado com as datas dos pedidos ativos */
+        var subEl = document.getElementById("subDatas");
+        var ativasDatas = ativos().map(function (c) { return c.data; }).sort();
+        if (!ativasDatas.length) {
+          subEl.textContent = "Nenhuma encomenda ativa — adicione um pedido para começar.";
+        } else {
+          var ini = dataBonita(ativasDatas[0]), fim = dataBonita(ativasDatas[ativasDatas.length - 1]);
+          var anoIni = ativasDatas[0].slice(0, 4), anoFim = ativasDatas[ativasDatas.length - 1].slice(0, 4);
+          var faixa;
+          if (ativasDatas[0] === ativasDatas[ativasDatas.length - 1]) faixa = "Entregas em " + ini.dia + " de " + ini.mes + " de " + anoIni;
+          else if (anoIni === anoFim && ini.mes === fim.mes) faixa = "Encomendas de " + ini.dia + " a " + fim.dia + " de " + ini.mes + " de " + anoIni;
+          else if (anoIni === anoFim) faixa = "Encomendas de " + ini.dia + " de " + ini.mes + " a " + fim.dia + " de " + fim.mes + " de " + anoIni;
+          else faixa = "Encomendas de " + ini.dia + " de " + ini.mes + " de " + anoIni + " a " + fim.dia + " de " + fim.mes + " de " + anoFim;
+          subEl.textContent = faixa + " — quem já pagou e quem ainda falta pagar.";
+        }
         var nota = document.getElementById("ajusteNota");
         if (t.ajuste !== 0) {
           nota.innerHTML = "Conferência: as clientes da lista somam <b>" + moeda(t.pagoClientes) +
@@ -755,7 +775,7 @@ window.__supabaseLibPromise=Promise.resolve();
             ? '<span class="badge entregue">Entregue</span>'
             : (falta === 0 ? '<span class="badge quitado">Quitado</span>' : '<span class="badge falta">Falta ' + moeda(falta) + "</span>");
           html += '<article class="cliente' + (c.entregue ? " entregue" : "") + '">' +
-            "<div><div class=\"nome\">" + escapar(c.nome) + " " + badge + "</div>" +
+            "<div><div class=\"nome\">" + escapar(c.nome) + " " + badge + ' <button type="button" class="btn-lapis" data-acao="editar-nome" data-id="' + c.id + '" title="Editar nome da cliente">✏️</button>' + "</div>" +
             '<div class="valores">' +
             "<span>Já pagou <b>" + moeda(c.pago + c.recebidoNaEntrega) + "</b></span>" +
             (c.entregue ? "" : '<span class="falta-valor">Falta <b>' + moeda(falta) + "</b></span>") +
@@ -923,6 +943,30 @@ window.__supabaseLibPromise=Promise.resolve();
         );
       }
 
+      /* Editar nome da cliente (botão lápis) */
+      function abrirEditarNome(cliente) {
+        var d = dataBonita(cliente.data);
+        abrirFolha(
+          "Editar nome da cliente",
+          "Corrija o nome da encomenda. Só o nome muda — valores, data e pagamentos continuam iguais.",
+          [["Nome atual", cliente.nome], ["Entrega", d.rotulo + " (" + d.diaSemana + ")"]],
+          '<label class="rotulo" for="folhaNome">Nome correto</label>' +
+          '<input id="folhaNome" type="text" value="' + escapar(cliente.nome) + '" autocomplete="off" />',
+          "Salvar nome",
+          function () {
+            var novo = document.getElementById("folhaNome").value.trim();
+            if (!novo) { erroFolha("Digite o nome correto."); return; }
+            if (novo === cliente.nome) { fecharFolha(); return; }
+            guardarParaDesfazer();
+            var antigo = cliente.nome;
+            cliente.nome = novo;
+            registrar("Nome corrigido: " + antigo + " → " + novo, "Encomenda de " + d.rotulo + " · só o nome foi alterado", null);
+            fecharFolha();
+            render();
+            toast("Nome atualizado para " + novo + ".");
+          }
+        );
+      }
       document.getElementById("grupos").addEventListener("click", function (e) {
         var btn = e.target.closest("[data-acao]");
         if (!btn) return;
@@ -930,6 +974,7 @@ window.__supabaseLibPromise=Promise.resolve();
         if (!cliente) return;
         if (btn.getAttribute("data-acao") === "pagar") abrirPagamento(cliente);
         else if (btn.getAttribute("data-acao") === "reverter") abrirReversao(cliente);
+        else if (btn.getAttribute("data-acao") === "editar-nome") abrirEditarNome(cliente);
         else abrirEntrega(cliente);
       });
 
@@ -1163,7 +1208,15 @@ window.__supabaseLibPromise=Promise.resolve();
 
 
       /* ================= Supabase: login, carga e tempo real ================= */
-      var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE);
+      var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          flowType: "implicit",
+          storageKey: "confeitaria-antecipados-auth"
+        }
+      });
       var recarregarTimer = null;
       function carregarDoBanco() {
         return Promise.all([
@@ -1217,9 +1270,11 @@ window.__supabaseLibPromise=Promise.resolve();
         if (!email || !senha) { erro.textContent = "Digite e-mail e senha."; return; }
         erro.textContent = "";
         document.getElementById("loginBtn").disabled = true;
-        supabaseClient.auth.signInWithPassword({ email: email, password: senha })
+        document.getElementById("loginBtn").textContent = "Conectando…";
+        comTempoLimite(supabaseClient.auth.signInWithPassword({ email: email.toLowerCase(), password: senha }), 20000)
           .then(function (r) {
             document.getElementById("loginBtn").disabled = false;
+            document.getElementById("loginBtn").textContent = "Entrar";
             if (r.error) {
               erro.textContent = "E-mail ou senha não conferem. Confira e tente de novo.";
               return;
@@ -1228,12 +1283,22 @@ window.__supabaseLibPromise=Promise.resolve();
             statusSync("Carregando informações…");
             return carregarDoBanco();
           })
-          .catch(function () {
+          .catch(function (e) {
             document.getElementById("loginBtn").disabled = false;
-            erro.textContent = "Não consegui conectar. Confira a internet e tente de novo.";
+            document.getElementById("loginBtn").textContent = "Entrar";
+            if (e && e.message === "tempo-esgotado") {
+              erro.textContent = "A conexão demorou demais. Confira a internet e toque em Entrar de novo.";
+            } else {
+              erro.textContent = "Não consegui conectar. Confira a internet e tente de novo.";
+            }
           });
       });
-      supabaseClient.auth.getSession().then(function (r) {
+      function comTempoLimite(promessa, ms) {
+        return Promise.race([promessa, new Promise(function (_, rejeitar) {
+          setTimeout(function () { rejeitar(new Error("tempo-esgotado")); }, ms);
+        })]);
+      }
+      comTempoLimite(supabaseClient.auth.getSession(), 15000).then(function (r) {
         if (r.data && r.data.session) {
           mostrarLogin(false);
           statusSync("Carregando informações…");
